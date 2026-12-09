@@ -607,8 +607,9 @@ PS←{⍺←⊢
 	⍝ Convert assignment expressions to E4 nodes, bindings to B nodes
 	bp←(t=P)∧n∊-sym⍳,¨'←' '⍠←' '∘←'
 	msk←bp∧((k=2)∧(t[p]=E)⍲k[p]=2)∨(k=3)∧(t[p][p]=E)⍲k[p][p]=2
+	msk∧←nzm←{⍵∧⍵[p]}⍣≡t≠X
 	t[j←p[⍸msk∧k=2]⍪p[p][⍸msk∧k=3]]←X ⋄ k[j]←ENOATGT
-	i←p[⍸bp∧k=2] ⋄ k[i]←4
+	i←p[⍸nzm∧bp∧k=2] ⋄ k[i]←4
 	i←p[j←⍸(≠p)∧(em←(t[p]=E)∧k[p]=4)∧am←(t∊P V)∨(t=A)∧k∊0 7]
 	i⍪←p[p][j⍪←⍸(⌽≠⌽p)∧am∧em[p]∧t[p]=N]
 	t[i]←B ⋄ k[i]←1 ⋄ lx[i]←lx[j]
