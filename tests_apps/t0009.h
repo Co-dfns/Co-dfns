@@ -1,0 +1,31 @@
+struct cdf_t0009_loc {
+	unsigned int __count;
+	char **__names;
+	struct cell_array *cdf_r;
+	struct cell_array *cdf_v;
+	struct cell_func *cdf_extract_S;
+	struct cell_func *cdf_extract_X;
+	struct cell_func *cdf_extract_T;
+	struct cell_func *cdf_vsqrtT;
+	struct cell_func *cdf_get_L;
+	struct cell_func *cdf_Run;
+	struct cell_array *cdf_coeff;
+	struct cell_func *cdf_CNDP2;
+	struct cell_func *cdf_bs;
+	struct cell_func *cdf_bs1;
+	struct cell_func *cdf_bs2;
+	struct cell_func *cdf_CNDP2_del_1;
+	struct cell_func *cdf_bs3;
+	struct cell_func *cdf_CNDP2_del_2;
+	struct cell_func *cdf_bs4;
+	struct cell_func *cdf_CNDP2_del_3;
+	struct cell_func *cdf_bs5;
+	struct cell_func *cdf_bs6;
+	struct cell_func *cdf_bs7;
+	struct cell_func *cdf_CNDP2_del_4;
+	struct cell_func *cdf_bs8;
+	struct cell_func *cdf_CNDP2_del_5;
+	struct cell_func *cdf_bs9;
+	struct cell_func *cdf_CNDP2_del_6;
+};
+

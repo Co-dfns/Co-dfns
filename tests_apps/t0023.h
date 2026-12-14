@@ -1,0 +1,33 @@
+struct cdf_t0023_loc {
+	unsigned int __count;
+	char **__names;
+	struct cell_func *cdf_rho;
+	struct cell_func *cdf_mta;
+	struct cell_func *cdf_bas;
+	struct cell_func *cdf_zer;
+	struct cell_func *cdf_ful;
+	struct cell_func *cdf_isr;
+	struct cell_func *cdf_isb;
+	struct cell_func *cdf_neg;
+	struct cell_func *cdf_top;
+	struct cell_func *cdf_sg0;
+	struct cell_func *cdf_cat;
+	struct cell_func *cdf_rav;
+	struct cell_func *cdf_pic;
+	struct cell_func *cdf_trn2;
+	struct cell_func *cdf_cr1;
+	struct cell_func *cdf_cr2;
+	struct cell_func *cdf_cr4;
+	struct cell_array *cdf_sb0;
+	struct cell_array *cdf_sm0;
+	struct cell_array *cdf_I00;
+	struct cell_func *cdf_get_sb0_sm0;
+	struct cell_func *cdf_sbw;
+	struct cell_func *cdf_smw;
+	struct cell_func *cdf_rnw;
+	struct cell_func *cdf_aew;
+	struct cell_func *cdf_u01;
+	struct cell_func *cdf_ff0;
+	struct cell_func *cdf_fft;
+};
+
