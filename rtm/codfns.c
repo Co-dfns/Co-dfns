@@ -920,6 +920,41 @@ array_fill_element(struct cell *p)
 	return b;
 }	
 
+int
+array_id_nested(struct cell *t, struct cell *p, struct cell *id)
+{
+	struct cell *v;
+	int64_t cnt;
+	
+	if (!(v = blank_array(p, id))) return 1;
+	
+	t->a.etyp = ELEM_CELL;
+	cnt = array_count(t, 1);
+	
+	if (t->a.rnk) {
+		struct cell **restrict pv;
+		
+		t->a.host = get_host_buffer(buffer_size(t->a.etyp, cnt));
+		
+		if (!t->a.host) {
+			free_cell(v);
+			return 1;
+		}
+		
+		pv = t->a.host->p;
+		
+		for (int64_t i = 0; i < cnt; i++)
+			pv[i] = ref_cell(v);
+			
+		free_cell(v);
+	} else {
+		t->a.p = v;
+	}
+	
+	return 0;
+}
+	
+ 
 /**************
  * PRIMITIVES *
  **************/
@@ -3225,9 +3260,18 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 	
 	t->a.shp->i[axis] = (1 + r->a.shp->i[axis]) - win;
 	
+	if (t->a.stg != STG_HOST) { err = 16; goto fail; }
+	
 	cnt = array_count(t, 0);
 	
-	if (t->a.stg != STG_HOST) { err = 16; goto fail; }
+	if (!cnt) {
+		t->a.etyp = r->a.etyp;
+		t->a.host = array_fill_element(r);
+		
+		if (!t->a.host) { err = 1; goto fail; }
+		
+		goto done;
+	}
 	
 	ts[0] = ts[1] = ts[2] = rs[0] = rs[1] = rs[2] = 1;
 	
@@ -3244,47 +3288,55 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 		}
 	}
 		
-	if (s->f.aa == add) {
-		#define NWREDUCE_ADD(zk, zt, zf, rt, rf) {					\
-			zt *restrict tv;                                                        \
-			rt *restrict rv;                                                        \
-												\
-			t->a.etyp = zk;                                                         \
-			t->a.host = get_host_buffer(buffer_size(t->a.etyp, cnt ? cnt : 1));     \
-												\
-			if (!t->a.host) { err = 1; goto fail; }                                 \
-												\
-			tv = t->a.host->zf;                                                     \
-			rv = r->a.host->rf;                                                     \
-												\
-			if (!cnt) {                                                             \
-				tv[0] = 0;                                                      \
-				goto done;                                                      \
-			}                                                                       \
-												\
-			for (int64_t i = 0; i < ts[0]; i++) {                                   \
-				for (int64_t j = 0; j < ts[2]; j++) {                           \
-					for (int64_t k = 0; k < ts[1]; k++) {                   \
-						int64_t ti = i * ts[1] * ts[2] + j + k * ts[2]; \
-						int64_t ri = i * rs[1] * rs[2] + j + k * rs[2]; \
-												\
-						tv[ti] = 0;                                     \
-												\
-						for (int64_t w = 0; w < win; w++) {             \
-							tv[ti] += rv[ri + w * rs[2]];           \
-						}                                               \
-					}                                                       \
-				}                                                               \
-			}                                                                       \
-		}break;
+	#define NWREDUCE_SIMP(zk, zt, zf, rt, rf, id, do) {				\
+		zt *restrict tv;                                                        \
+		rt *restrict rv;                                                        \
+											\
+		t->a.etyp = zk;                                                         \
+		t->a.host = get_host_buffer(buffer_size(t->a.etyp, cnt));		\
+											\
+		if (!t->a.host) { err = 1; goto fail; }                                 \
+											\
+		tv = t->a.host->zf;                                                     \
+		rv = r->a.host->rf;                                                     \
+											\
+		for (int64_t i = 0; i < ts[0]; i++) {                                   \
+			for (int64_t j = 0; j < ts[2]; j++) {                           \
+				for (int64_t k = 0; k < ts[1]; k++) {                   \
+					int64_t ti = i * ts[1] * ts[2] + j + k * ts[2]; \
+					int64_t ri = i * rs[1] * rs[2] + j + k * rs[2]; \
+											\
+					tv[ti] = id;                                    \
+											\
+					for (int64_t w = 0; w < win; w++) {             \
+						do(tv[ti], rv[ri + w * rs[2]]);		\
+					}                                               \
+				}                                                       \
+			}                                                               \
+		}                                                                       \
+	}break;
 	
+	if (s->f.aa == add) {
+		struct apl_cmpx jz = {0, 0};
+		
+		#define nwr_add(t, r) (t) += (r);
+		#define nwr_add_cmpx(t, r) {(t).real += (r).real; (t).imag += (r).imag;}
+		
 		switch (r->a.etyp) {
-		case ELEM_BOOL:NWREDUCE_ADD(ELEM_INT, int64_t, i, char, b);
-		case ELEM_INT:NWREDUCE_ADD(ELEM_INT, int64_t, i, int64_t, i);
-		case ELEM_FLOAT: err = 16; goto fail;
-		case ELEM_CMPX: err = 16; goto fail;
+		case ELEM_BOOL:NWREDUCE_SIMP(ELEM_INT, int64_t, i, char, b, 0, nwr_add);
+		case ELEM_INT:NWREDUCE_SIMP(ELEM_INT, int64_t, i, int64_t, i, 0, nwr_add);
+		case ELEM_FLOAT:NWREDUCE_SIMP(ELEM_FLOAT, double, f, double, f, 0, nwr_add);
+		case ELEM_CMPX:NWREDUCE_SIMP(ELEM_CMPX, struct apl_cmpx, j, struct apl_cmpx, j, jz, nwr_add_cmpx);
 		case ELEM_CHAR: err = 11; goto fail;
-		case ELEM_CELL: err = 16; goto fail;
+		case ELEM_CELL: {
+			struct cell *p;
+			
+			if (win) goto nested;
+			
+			p = r->a.rnk ? r->a.host->p[0] : r->a.p;
+			
+			if ((err = array_id_nested(t, p, &scl_zero))) goto fail;
+		}break;
 		default: err = 99; goto fail;
 		}
 		
@@ -3294,6 +3346,11 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 	err = 16;
 	goto fail;
 
+nested:
+	
+	err = 16;
+	goto fail;
+	
 done:
 	*z = t;
 	
