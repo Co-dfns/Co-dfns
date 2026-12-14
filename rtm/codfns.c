@@ -753,8 +753,11 @@ println_pad(struct cell *r)
 	return 0;
 }
 
-char zero_list[] = {0};
-struct host_buffer zero_buf = {2, 0, NULL, .b = zero_list};
+uint32_t space_list[] = {32};
+struct host_buffer space_buf = {2, 0, NULL, .c = space_list};
+
+struct apl_cmpx zero_list[] = {0};
+struct host_buffer zero_buf = {2, 0, NULL, .j = zero_list};
 struct cell mt_num_vec = {
 	1, CELL_ARRAY, NULL, .a = {
 		ELEM_BOOL, STG_HOST, 1, &zero_buf, .host = &zero_buf
@@ -762,11 +765,15 @@ struct cell mt_num_vec = {
 };
  
 struct cell scl_zero = {
-	1, CELL_ARRAY, NULL, .a = {ELEM_BOOL, STG_HOST, 0, NULL, .b = 0}
+	1, CELL_ARRAY, NULL, .a = {ELEM_BOOL, STG_HOST, 0, NULL, .j = {0, 0}}
 };
 
 struct cell scl_one = {
 	1, CELL_ARRAY, NULL, .a = {ELEM_BOOL, STG_HOST, 0, NULL, .b = 1}
+};
+
+struct cell scl_space = {
+	1, CELL_ARRAY, NULL, .a = {ELEM_CHAR, STG_HOST, 0, NULL, .c = ' '}
 };
 
 struct cell spn_a = {
@@ -790,50 +797,85 @@ syntaxerr_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, str
 	return 2;
 }
 
-struct host_buffer *array_fill_element(struct cell *, int64_t);
-
 struct cell *
-blank_array_copy(struct cell *v)
+blank_array(struct cell *p, struct cell *id)
 {
 	struct cell *t;
+	int64_t cnt, size;
 	
-	if (!(t = get_cell())) return t;
+	cnt = array_count(p, 0);
+	size = 0;
+	
+	if (!cnt) {
+		if (!id) return ref_cell(p);
+		cnt = 1;
+	}
+	
+	if (!(t = get_cell())) return NULL;
 	
 	t->ctyp = CELL_ARRAY;
-	t->a = v->a;
-	
+	t->a = p->a;
 	t->a.stg = STG_HOST;
 	
+	if (id && p->a.etyp != ELEM_CELL)
+		t->a.etyp = id->a.etyp;
+		
 	if (t->a.rnk) {
-		int64_t cnt;
-		
-		t->a.shp->refc++;
-		
-		cnt = array_count(v, 0);
-		
-		if (cnt) {
-			t->a.host = array_fill_element(v, cnt);
-			if (!t->a.host) goto fail;
+		t->a.shp->refc++;	
+		size = buffer_size(t->a.etyp, cnt);
+		if (!(t->a.host = get_host_buffer(size))) goto fail;
+	}
+	
+	#define BLANK_SIMP(tt, tf, idv) {			\
+		if (t->a.rnk) {                                 \
+			tt *restrict tv = t->a.host->tf;       \
+								\
+			for (int64_t i = 0; i < cnt; i++)       \
+				tv[i] = idv;                    \
+		} else {                                        \
+			t->a.tf = idv;                          \
+		}                                               \
+	}
+	
+	if (p->a.etyp == ELEM_CELL) {
+		if (t->a.rnk) {
+			struct cell **restrict tv, **restrict pv;
+			
+			tv = t->a.host->p;
+			pv = t->a.host->p;
+			
+			memset(tv, 0, size);
+			
+			for (int64_t i = 0; i < cnt; i++)
+				if (!(tv[i] = blank_array(pv[i], id)))
+					goto fail;
 		} else {
-			t->a.host->refc++;
+			if (!(t->a.p = blank_array(p->a.p, id)))
+				goto fail;
 		}
-	} else {
+	} else if (id) {
 		switch (t->a.etyp) {
-		case ELEM_BOOL: t->a.b = 0; break;
-		case ELEM_INT: t->a.i = 0; break;
-		case ELEM_FLOAT: t->a.f = 0; break;
-		case ELEM_CMPX: t->a.j.real = 0; t->a.j.imag = 0; break;
-		case ELEM_CHAR: t->a.c = ' '; break;
-		case ELEM_CELL:
-			t->a.p = blank_array_copy(v->a.p);
-			if (!t->a.p) goto fail;
-			break;
+		case ELEM_BOOL: BLANK_SIMP(char, b, id->a.b); break;
+		case ELEM_INT: BLANK_SIMP(int64_t, i, id->a.i); break;
+		case ELEM_FLOAT: BLANK_SIMP(double, f, id->a.f); break;
+		case ELEM_CMPX: BLANK_SIMP(struct apl_cmpx, j, id->a.j); break;
+		case ELEM_CHAR: BLANK_SIMP(uint32_t, c, id->a.c); break;
+		case ELEM_CELL: BLANK_SIMP(struct cell *, p, ref_cell(id->a.p)); break;
 		default: goto fail;
+		}
+	} else if (p->a.etyp == ELEM_CHAR) {
+		BLANK_SIMP(uint32_t, c, ' ');
+	} else {
+		if (t->a.rnk) {
+			memset(t->a.host->b, 0, size);
+		} else {
+			t->a.j.real = 0;
+			t->a.j.imag = 0;
 		}
 	}
 	
 	return t;
-	
+
 fail:
 	free_cell(t);
 	
@@ -841,68 +883,43 @@ fail:
 }
 
 struct host_buffer *
-array_fill_element(struct cell *v, int64_t oc)
+array_fill_element(struct cell *p)
 {
 	struct host_buffer *b;
-	int64_t cnt, ic, size;
-	struct apl_cmpx jz = {0, 0};
 	
-	cnt = array_count(v, 0);
-	ic = v->a.rnk ? v->a.shp->i[v->a.rnk - 1] : 1;
-	if (!ic) ic = 1;
-	
-	size = buffer_size(v->a.etyp, oc);
-	
-	if (!cnt && oc <= ic && v->a.stg == STG_HOST &&
-	    host_buffer_class(size) == host_buffer_class(v->a.host->size)) {
-		v->a.host->refc++;
-		return v->a.host;
+	if (!array_count(p, 0)) {
+		p->a.host->refc++;
+		
+		return p->a.host;
 	}
 	
-	if (!(b = get_host_buffer(size))) return b;
-	
-	#define FILL_SIMP(tp, fd, val) {		\
-		tp *restrict bv = b->fd;                \
-		for (int64_t i = 0; i < oc; i++)        \
-			bv[i] = val;                    \
-		return b;                               \
-	}break;
-	
-	switch (v->a.etyp) {
-	case ELEM_BOOL: FILL_SIMP(char, b, 0);
-	case ELEM_INT: FILL_SIMP(int64_t, i, 0);
-	case ELEM_FLOAT: FILL_SIMP(double, f, 0);
-	case ELEM_CMPX: FILL_SIMP(struct apl_cmpx, j, jz);
-	case ELEM_CHAR: FILL_SIMP(uint32_t, c, ' ');
-	case ELEM_CELL:{
-		struct cell **restrict bv = b->p;
-		struct cell **restrict vv = v->a.host->p;
-		
-		memset(bv, 0, sizeof(*bv) * oc);
-		
-		if (cnt < ic) cnt = ic;
-		
-		for (int64_t i = 0, j = 0; i < oc; i++, j++) {
-			if (j >= cnt) j = 0;
-			bv[i] = blank_array_copy(vv[i]);
-			if (!bv[i]) goto fail;
+	if (p->a.etyp != ELEM_CELL) {
+		if (p->a.etyp == ELEM_CHAR) {
+			space_buf.refc++;
+			
+			return &space_buf;
+		} else {
+			zero_buf.refc++;
+			
+			return &zero_buf;
 		}
+	}
+	
+	b = get_host_buffer(buffer_size(ELEM_CELL, 1));
+	
+	if (!b) return NULL;
+	
+	b->p[0] = blank_array(p->a.rnk ? p->a.host->p[0] : p->a.p, NULL);
+	
+	if (!b->p[0]) {
+		free_host_buffer(b);
 		
-		return b;
+		return NULL;
 	}
-	default: free_host_buffer(b); return NULL;
-	}
+	
+	return b;
+}	
 
-fail:
-	for (int64_t i = 0; i < oc; i++)
-		free_cell(b->p[i]);
-	
-	free_host_buffer(b);
-	
-	return NULL;
-}
-	
- 
 /**************
  * PRIMITIVES *
  **************/
@@ -2030,13 +2047,7 @@ brk_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struct ce
 	cnt = array_count(t, 0);
 	
 	if (!cnt) {
-		int64_t c;
-		
-		c = t->a.shp->i[t->a.rnk - 1];
-		
-		if (!c) c = 1;
-		
-		t->a.host = array_fill_element(l, c);
+		t->a.host = array_fill_element(l);
 		
 		if (!t->a.host) { err = 1; goto fail; }
 		
@@ -6912,11 +6923,7 @@ reshape_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struc
 	size = buffer_size(t->a.etyp, cnt);
 	
 	if (!cnt) {
-		int64_t col = t->a.shp->i[t->a.rnk - 1];
-		
-		if (!col) col = 1;
-		
-		t->a.host = array_fill_element(r, col);
+		t->a.host = array_fill_element(r);
 		
 		if (!t->a.host) { err = 1; goto fail; }
 		
@@ -7112,11 +7119,8 @@ catenate_axis(double axis, struct cell **z, struct cell *l, struct cell *r)
 	
 	if (!cnt) {
 		struct cell *v = l->a.rnk >= r->a.rnk ? l : r;
-		int64_t c = v->a.rnk ? v->a.shp->i[v->a.rnk - 1] : 1;
 		
-		if (!c) c = 1;
-		
-		t->a.host = array_fill_element(v, c);
+		t->a.host = array_fill_element(v);
 		
 		if (!t->a.host) { err = 1; goto fail; }
 		
