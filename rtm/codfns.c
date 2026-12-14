@@ -3176,17 +3176,16 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 
 	rev = 0;
 	
-	if (axis < 0) {
-		axis = -1 * axis;
-		rev = 1;
-	}
-	
+	if (axis < 0) return 11;
 	if (l->a.rnk) return 4;	
 	if (l->a.etyp != ELEM_INT && l->a.etyp != ELEM_BOOL) return 11;
 	
-	if (l->a.etyp == ELEM_BOOL) l->a.i = l->a.b;
+	win = l->a.etyp == ELEM_BOOL ? l->a.b : l->a.i;
 	
-	win = l->a.i;
+	if (win < 0) {
+		win = -1 * win;
+		rev = 1;
+	}
 	
 	if (axis >= r->a.rnk) return 4;
 	if (win > 1 + r->a.shp->i[axis]) return 5;
