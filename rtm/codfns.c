@@ -408,7 +408,7 @@ squeeze(struct cell *c)
 		}
 		break;
 	case ELEM_CMPX:
-		for (int64_t i = 0; i < cnt; i++) {
+		for (int64_t i = cnt - 1; i >= 0; i--) {
 			struct cell *t = p[i];
 			
 			switch (t->a.etyp) {
