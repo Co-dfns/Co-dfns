@@ -508,7 +508,7 @@ GC←{
 		z,←⊂tgt,'->f.ww = NULL;'
 		z,←⊂tgt,'->f.axis = NULL;'
 		z,←(n[⍵]<0)⌿⊂'free_cell(tmp); tmp = NULL;'
-		z,←(n[xi]>0)⌿⊂'free_cell(',x,'); ',x,' = NULL;'
+		z,←((lx[xi]=¯7)∧n[xi]>0)⌿⊂'free_cell(',x,'); ',x,' = NULL;'
 		z,←((lx[oi]=¯7)∧n[oi]>0)⌿⊂'free_cell(',op,'); ',op,' = NULL;'
 		z,⊂''
 	}¨i
@@ -531,9 +531,9 @@ GC←{
 		z,←⊂tgt,'->f.ww = ref_cell(',y,');'
 		z,←⊂tgt,'->f.axis = NULL;'
 		z,←(n[⍵]<0)⌿⊂'free_cell(tmp); tmp = NULL;'
-		z,←(n[xi]>0)⌿⊂'free_cell(',x,'); ',x,' = NULL;'
+		z,←((lx[xi]=¯7)∧n[xi]>0)⌿⊂'free_cell(',x,'); ',x,' = NULL;'
 		z,←((lx[oi]=¯7)∧n[oi]>0)⌿⊂'free_cell(',op,'); ',op,' = NULL;'
-		z,←(n[yi]>0)⌿⊂'free_cell(',y,'); ',y,' = NULL;'
+		z,←((lx[yi]=¯7)∧n[yi]>0)⌿⊂'free_cell(',y,'); ',y,' = NULL;'
 		z,⊂''
 	}¨i
 	
