@@ -3381,6 +3381,16 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 		}                                                                       \
 	}break;
 	
+	#define NWREDUCE_NESTED_KNOWN(id) {				\
+		struct cell *p;                                         \
+									\
+		if (win) goto nested;                                   \
+									\
+		p = r->a.rnk ? r->a.host->p[0] : r->a.p;                \
+									\
+		if ((err = array_id_nested(t, p, id))) goto fail;       \
+	}break;
+	
 	if (s->f.aa == add) {
 		struct apl_cmpx jz = {0, 0};
 		
@@ -3393,15 +3403,7 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 		case ELEM_FLOAT:NWREDUCE_SIMP(ELEM_FLOAT, double, f, double, f, 0, nwr_add);
 		case ELEM_CMPX:NWREDUCE_SIMP(ELEM_CMPX, struct apl_cmpx, j, struct apl_cmpx, j, jz, nwr_add_cmpx);
 		case ELEM_CHAR: err = 11; goto fail;
-		case ELEM_CELL: {
-			struct cell *p;
-			
-			if (win) goto nested;
-			
-			p = r->a.rnk ? r->a.host->p[0] : r->a.p;
-			
-			if ((err = array_id_nested(t, p, &scl_zero))) goto fail;
-		}break;
+		case ELEM_CELL: NWREDUCE_NESTED_KNOWN(&scl_zero);
 		default: err = 99; goto fail;
 		}
 		
