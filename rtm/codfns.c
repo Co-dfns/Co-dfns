@@ -3410,6 +3410,25 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 		goto done;
 	}
 	
+	if (s->f.aa == mul) {
+		struct apl_cmpx j1 = {1, 0};
+		
+		#define nwr_mul(t, r) (t) *= (r);
+		#define nwr_mul_cmpx(t, r) (t) = mul_cmpx((t), (r));
+		
+		switch (r->a.etyp) {
+		case ELEM_BOOL:NWREDUCE_SIMP(ELEM_BOOL, char, b, char, b, 1, nwr_mul);
+		case ELEM_INT:NWREDUCE_SIMP(ELEM_INT, int64_t, i, int64_t, i, 1, nwr_mul);
+		case ELEM_FLOAT:NWREDUCE_SIMP(ELEM_FLOAT, double, f, double, f, 1, nwr_mul);
+		case ELEM_CMPX:NWREDUCE_SIMP(ELEM_CMPX, struct apl_cmpx, j, struct apl_cmpx, j, j1, nwr_mul_cmpx);
+		case ELEM_CHAR: err = 11; goto fail;
+		case ELEM_CELL: NWREDUCE_NESTED_KNOWN(&scl_one);
+		default: err = 99; goto fail;
+		}
+		
+		goto done;
+	}
+	
 	if (!win) { err = 11; goto fail; }
 
 nested:
