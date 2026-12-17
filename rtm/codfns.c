@@ -3300,9 +3300,7 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 	
 	if (axis >= r->a.rnk) return 4;
 	if (win > 1 + r->a.shp->i[axis]) return 5;
-	
-	if (rev) return 16;
-	
+		
 	if (win == 1) {
 		t = ref_cell(r);
 		goto done;
@@ -3432,9 +3430,120 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 	if (!win) { err = 11; goto fail; }
 
 nested:
+	struct cell **restrict tv, *fn;
+	int64_t size, start, end, step;
 	
-	err = 16;
-	goto fail;
+	t->a.etyp = ELEM_CELL;
+	size = buffer_size(t->a.etyp, cnt);
+	t->a.host = get_host_buffer(size);
+	
+	if (!t->a.host) { err = 1; goto fail; }
+	
+	tv = t->a.host->p;
+	fn = s->f.aa;
+	
+	memset(tv, 0, size);
+	
+	if (rev) {
+		start = 1;
+		end = win;
+		step = 1;
+	} else {
+		start = win - 2;
+		end = -1;
+		step = -1;
+	}
+	
+	#define NWREDUCE_NESTED(rt, rf) {						       \
+		rt *restrict rv;                                                               \
+											       \
+		rv = r->a.host->rf;                                                            \
+											       \
+		for (int64_t i = 0; i < ts[0]; i++) {                                          \
+			for (int64_t j = 0; j < ts[2]; j++) {                                  \
+				for (int64_t k = 0; k < ts[1]; k++) {                          \
+					struct cell *y;                                        \
+					int64_t ti, ri;                                        \
+											       \
+					ti = i*ts[1]*ts[2] + j + k*ts[2];                      \
+					ri = i*rs[1]*rs[2] + j + k*rs[2];                      \
+											       \
+					if (!(y = get_cell())) { err = 1; goto fail; }         \
+											       \
+					y->ctyp = CELL_ARRAY;                                  \
+					y->a.etyp = r->a.etyp;                                 \
+					y->a.stg = STG_HOST;                                   \
+					y->a.rnk = 0;                                          \
+					y->a.shp = NULL;                                       \
+					y->a.rf = rv[ri + (rev ? 0 : (win-1)*rs[2])];	       \
+											       \
+					tv[ti] = y;                                            \
+											       \
+					for (int64_t w = start; w != end; w += step) {         \
+						struct cell *x;                                \
+											       \
+						if (!(x = get_cell())) { err = 1; goto fail; } \
+											       \
+						x->ctyp = CELL_ARRAY;                          \
+						x->a.etyp = r->a.etyp;                         \
+						x->a.stg = STG_HOST;                           \
+						x->a.rnk = 0;                                  \
+						x->a.shp = NULL;                               \
+						x->a.rf = rv[ri + w*rs[2]];                    \
+											       \
+						err = fn->f.fn[1](fn, &y, x, y, fv);           \
+											       \
+						free_cell(x);                                  \
+											       \
+						if (err) goto fail;                            \
+											       \
+						free_cell(tv[ti]);                             \
+						tv[ti] = y;                                    \
+					}                                                      \
+				}                                                              \
+			}                                                                      \
+		}                                                                              \
+	}break;
+	
+	switch (r->a.etyp) {
+	case ELEM_BOOL: NWREDUCE_NESTED(char, b);
+	case ELEM_INT: NWREDUCE_NESTED(int64_t, i);
+	case ELEM_FLOAT: NWREDUCE_NESTED(double, f);
+	case ELEM_CMPX: NWREDUCE_NESTED(struct apl_cmpx, j);
+	case ELEM_CHAR: NWREDUCE_NESTED(uint32_t, c);
+	case ELEM_CELL:{
+		struct cell **restrict rv;
+		
+		rv = r->a.host->p;
+		
+		for (int64_t i = 0; i < ts[0]; i++) {
+			for (int64_t j = 0; j < ts[2]; j++) {
+				for (int64_t k = 0; k < ts[1]; k++) {
+					int64_t ti, ri;
+					
+					ti = i*ts[1]*ts[2] + j + k*ts[2];
+					ri = i*rs[1]*rs[2] + j + k*rs[2];
+					
+					tv[ti] = ref_cell(rv[ri + (rev ? 0 : (win-1)*rs[2])]);
+					
+					for (int64_t w = start; w != end; w += step) {
+						struct cell *x;
+						
+						err = fn->f.fn[1](fn, &x, rv[ri+w*rs[2]], tv[ti], fv);
+						
+						if (err) goto fail;
+						
+						free_cell(tv[ti]);
+						tv[ti] = x;
+					}
+				}
+			}
+		}
+	}break;
+	default: err = 99; goto fail;
+	}
+	
+	if ((err = squeeze(t)))	goto fail;
 	
 done:
 	*z = t;
