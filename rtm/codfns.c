@@ -3410,8 +3410,7 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 		goto done;
 	}
 	
-	err = 16;
-	goto fail;
+	if (!win) { err = 11; goto fail; }
 
 nested:
 	
