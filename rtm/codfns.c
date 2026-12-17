@@ -953,7 +953,75 @@ array_id_nested(struct cell *t, struct cell *p, struct cell *id)
 	
 	return 0;
 }
+/************************
+ * COMPLEX MATH HELPERS *
+ ************************/
+
+static struct apl_cmpx
+add_cmpx(struct apl_cmpx x, struct apl_cmpx y)
+{
+	struct apl_cmpx z;
+
+	z.real = x.real + y.real;
+	z.imag = x.imag + y.imag;
 	
+	return z;
+}
+
+static struct apl_cmpx
+sub_cmpx(struct apl_cmpx x, struct apl_cmpx y)
+{
+	struct apl_cmpx z;
+	
+	z.real = x.real - y.real;
+	z.imag = x.imag - y.imag;
+	
+	return z;
+}
+
+static struct apl_cmpx
+neg_cmpx(struct apl_cmpx x)
+{
+	struct apl_cmpx z;
+	
+	z.real = x.real ? -x.real : 0;
+	z.imag = x.imag ? -x.imag : 0;
+	
+	return z;
+}
+
+static struct apl_cmpx
+mul_cmpx(struct apl_cmpx x, struct apl_cmpx y)
+{
+	struct apl_cmpx z;
+	
+	z.real = x.real * y.real - x.imag * y.imag;
+	z.imag = x.imag * y.real + x.real * y.imag;
+	
+	return z;
+}
+
+static struct apl_cmpx
+sqrt_cmpx(struct apl_cmpx x)
+{
+	struct apl_cmpx z;
+
+#ifdef _MSC_VER
+	_Dcomplex tz;
+	_Dcomplex tx = {x.real, x.imag};
+#else
+	double complex tz, tx;
+	
+	tx = x.real + x.imag * I;
+#endif
+
+	tz = csqrt(tx);
+
+	z.real = creal(tz);
+	z.imag = cimag(tz);
+	
+	return z;
+}
  
 /**************
  * PRIMITIVES *
@@ -6625,72 +6693,6 @@ fail:
 	free_cell(t);
 	
 	return err;
-}
-
-static struct apl_cmpx
-add_cmpx(struct apl_cmpx x, struct apl_cmpx y)
-{
-	struct apl_cmpx z;
-
-	z.real = x.real + y.real;
-	z.imag = x.imag + y.imag;
-	
-	return z;
-}
-
-static struct apl_cmpx
-sub_cmpx(struct apl_cmpx x, struct apl_cmpx y)
-{
-	struct apl_cmpx z;
-	
-	z.real = x.real - y.real;
-	z.imag = x.imag - y.imag;
-	
-	return z;
-}
-
-static struct apl_cmpx
-neg_cmpx(struct apl_cmpx x)
-{
-	struct apl_cmpx z;
-	
-	z.real = x.real ? -x.real : 0;
-	z.imag = x.imag ? -x.imag : 0;
-	
-	return z;
-}
-
-static struct apl_cmpx
-mul_cmpx(struct apl_cmpx x, struct apl_cmpx y)
-{
-	struct apl_cmpx z;
-	
-	z.real = x.real * y.real - x.imag * y.imag;
-	z.imag = x.imag * y.real + x.real * y.imag;
-	
-	return z;
-}
-
-static struct apl_cmpx
-sqrt_cmpx(struct apl_cmpx x)
-{
-	struct apl_cmpx z;
-
-#ifdef _MSC_VER
-	_Dcomplex tz;
-	_Dcomplex tx = {x.real, x.imag};
-#else
-	double complex tz, tx;
-	
-	tx = x.real + x.imag * I;
-#endif
-
-	tz = csqrt(tx);
-
-	z.real = creal(tz);
-	z.imag = cimag(tz);
-	
-	return z;
 }
 
 static double
