@@ -2747,10 +2747,7 @@ times_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struct 
 		(z).real = (l).real * (r);	\
 		(z).imag = (l).imag * (r);	\
 	}
-	#define times_cmpx_cmpx(zt, z, l, r) {	\
-		(z).real = (l).real * (r).real - (l).imag * (r).imag;	\
-		(z).imag = (l).imag * (r).real + (l).real * (r).imag;	\
-	}
+	#define times_cmpx_cmpx(zt, z, l, r) { z = mul_cmpx(l, r); }
 		
 	switch (l->a.etyp) {
 	case ELEM_BOOL:
@@ -3388,7 +3385,7 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 		struct apl_cmpx jz = {0, 0};
 		
 		#define nwr_add(t, r) (t) += (r);
-		#define nwr_add_cmpx(t, r) {(t).real += (r).real; (t).imag += (r).imag;}
+		#define nwr_add_cmpx(t, r) (t) = add_cmpx((t), (r));
 		
 		switch (r->a.etyp) {
 		case ELEM_BOOL:NWREDUCE_SIMP(ELEM_INT, int64_t, i, char, b, 0, nwr_add);
