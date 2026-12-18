@@ -3559,15 +3559,18 @@ fail:
 static int 
 redfirst_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struct cell ***fv)
 {
+	struct cell sz;
+	
 	if (!s || l)
 		return 99;
 	
 	if (s->f.axis)
 		return reduce_f(s, z, NULL, r, fv);
+		
+	sz = *s;
+	sz.f.axis = &scl_zero;
 	
-	s->f.axis = ref_cell(&scl_zero);
-	
-	return reduce_f(s, z, NULL, r, fv);
+	return reduce_f(&sz, z, NULL, r, fv);
 }
 
 static int
