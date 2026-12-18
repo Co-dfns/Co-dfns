@@ -3573,15 +3573,18 @@ redfirst_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 static int
 nwredfirst_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struct cell ***fv)
 {
+	struct cell sz;
+	
 	if (!s || !l)
 		return 99;
 	
 	if (s->f.axis)
 		return nwreduce_f(s, z, l, r, fv);
+		
+	sz = *s;
+	sz.f.axis = &scl_zero;
 	
-	s->f.axis = ref_cell(&scl_zero);
-	
-	return nwreduce_f(s, z, l, r, fv);
+	return nwreduce_f(&sz, z, l, r, fv);
 }
 
 int (*rdf_fn[])(struct cell *, struct cell **, struct cell *, struct cell *, struct cell ***) = {
