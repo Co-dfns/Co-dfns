@@ -3100,12 +3100,16 @@ reduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struct
 	
 	if (!r->a.rnk) return 16;
 	
-	if (s->f.axis->a.rnk) return 5;
-	
-	switch (s->f.axis->a.etyp) {
-	case ELEM_BOOL: axis = s->f.axis->a.b; break;
-	case ELEM_INT: axis = s->f.axis->a.i; break;
-	default: return 11;
+	if (s->f.axis) {
+		if (s->f.axis->a.rnk) return 5;
+		
+		switch (s->f.axis->a.etyp) {
+		case ELEM_BOOL: axis = s->f.axis->a.b; break;
+		case ELEM_INT: axis = s->f.axis->a.i; break;
+		default: return 11;
+		}
+	} else {
+		axis = r->a.rnk ? r->a.rnk - 1 : 0;
 	}
 	
 	if (axis >= r->a.rnk) return 4;
@@ -3275,14 +3279,16 @@ nwreduce_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, stru
 	int64_t axis, win, cnt, ts[3], rs[3];
 	int err, rev;
 	
-	fv;
-	
-	if (s->f.axis->a.rnk) return 5;
-	
-	switch (s->f.axis->a.etyp) {
-	case ELEM_BOOL: axis = s->f.axis->a.b; break;
-	case ELEM_INT: axis = s->f.axis->a.i; break;
-	default: return 11;
+	if (s->f.axis) {
+		if (s->f.axis->a.rnk) return 5;
+		
+		switch (s->f.axis->a.etyp) {
+		case ELEM_BOOL: axis = s->f.axis->a.b; break;
+		case ELEM_INT: axis = s->f.axis->a.i; break;
+		default: return 11;
+		}
+	} else {
+		axis = r->a.rnk ? r->a.rnk - 1 : 0;
 	}
 
 	rev = 0;
@@ -3599,6 +3605,16 @@ struct cell rdf_c = {
 	}
 };
 EXPORT struct cell *rdf = &rdf_c;
+
+int (*red_fn[])(struct cell *, struct cell **, struct cell *, struct cell *, struct cell ***) = {
+	syserr_f, syserr_f, reduce_f, nwreduce_f
+};
+struct cell red_c = {
+	1, CELL_FUNC, NULL, .f = {
+		red_fn, NULL, NULL, NULL
+	}
+};
+EXPORT struct cell *red = &red_c;
 
 static int
 innerprod_f(struct cell *s, struct cell **z, struct cell *l, struct cell *r, struct cell ***fv)

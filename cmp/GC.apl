@@ -260,6 +260,7 @@ GC←{
 	pref,←⊂'int index_gen_f(struct cell *, struct cell **, struct cell *, struct cell *, struct cell ***);'
 	pref,←⊂'int enclose_f(struct cell *, struct cell **, struct cell *, struct cell *, struct cell ***);'
 	pref,←⊂'DECLSPEC struct cell *rdf;'
+	pref,←⊂'DECLSPEC struct cell *red;'
 	pref,←⊂'DECLSPEC struct cell *dot;'
 	pref,←⊂'DECLSPEC struct cell *powo;'
 	pref,←⊂'DECLSPEC struct cell *com;'
